@@ -1,283 +1,323 @@
+
 // ------------------------------------------------------------
 //
-//  When users delete records directly in an AppSheet-driven Google Sheet 
-//  (or if an action clears out a row's contents without physically removing 
+//  When users delete records directly in an AppSheet-driven Google Sheet
+//  (or if an action clears out a row's contents without physically removing
 //  the row), it leaves behind empty or "gapped" rows.
 //
 //  Should These Empty Rows Be Removed?
 //
-//    Yes, absolutely. Leaving blank rows scattered in the middle of 
+//    Yes, absolutely. Leaving blank rows scattered in the middle of
 //    your sheet creates several operational and performance problem.
 //
-//
+
 function removeEmptyAppSheetRows(activeSpreadsheetId, activeSheetname) {
 
-  var spreadsheet = SpreadsheetApp.openById(activeSpreadsheetId);
- 
-  // Optional: If you have multiple tabs, specify your exact table name:
-  var sheet = spreadsheet.getSheetByName(activeSheetname);
-  //var sheet = spreadsheet.getActiveSheet();
+  const lock = LockService.getScriptLock();
 
-  var range = sheet.getDataRange();
-  var rows = range.getValues();
+  // Wait up to 30 seconds (30,000 ms) for another run to finish
+  if (!lock.tryLock(30000)) {
+    Logger.log("Another process is already running. Exiting.");
+    return;
+  }
+  
+  try {
+	  
+    var spreadsheet = SpreadsheetApp.openById(activeSpreadsheetId);
+    var sheet = spreadsheet.getSheetByName(activeSheetname);
+    var range = sheet.getDataRange();
+    var rows = range.getValues();
+    var rows_removed = 0;
 
-  // Loop backwards from the bottom to avoid row-shifting index errors when deleting
-  for (var i = rows.length - 1; i >= 0; i--) {
-    // Check if the row is completely empty. 
-    // 'i > 0' ensures your header row (row 1) is never accidentally deleted.
-    if (i > 0) {
-      var isEmpty = rows[i].every(function(cell) { 
-        return cell === "" || cell === null; 
-      });
+    // Loop backwards from the bottom to avoid row-shifting index errors when deleting
+    for (var i = rows.length - 1; i >= 0; i--) {
+      // Check if the row is completely empty.
+      // 'i > 0' ensures your header row (row 1) is never accidentally deleted.
+      if (i > 0) {
+        var isEmpty = rows[i].every(function (cell) {
+          return cell === "" || cell === null;
+        });
 
-      if (isEmpty) {
-        sheet.deleteRow(i + 1); // Apps Script rows are 1-indexed (+1)
+        if (isEmpty) {
+          sheet.deleteRow(i + 1); // Apps Script rows are 1-indexed (+1)
+          rows_removed++;
+        }
       }
     }
-  }
-}
 
+    SpreadsheetApp.flush(); // Push pending edits before releasing the lock
+    
+  } finally {
+    lock.releaseLock();
+  }   
+
+  Logger.log("Removed " + rows_removed + " rows from " + activeSheetname);
+}
 
 // ------------------------------------------------------------
 //
-//  When archiving voucher-items, it is critical to updated the 
-//  paid_active, paid_archive, and paid physical-columns on the 
-//  proposals.  
+//  When archiving voucher-items, it is critical to updated the
+//  paid_active, paid_archive, and paid physical-columns on the
+//  proposals.
 //
-//  MOTIVIATION: This functionality is necessary as a proper 
-//  database to store data is not available and thus forces the 
-//  use of archiving to another set of spreadsheets to keep the 
+//  MOTIVIATION: This functionality is necessary as a proper
+//  database to store data is not available and thus forces the
+//  use of archiving to another set of spreadsheets to keep the
 //  apps responsive.
 //
 //
 
 function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposalSpreadsheetId) {
 
-  var activeSS = SpreadsheetApp.openById(activeSpreadsheetId);
-  var archiveSS = SpreadsheetApp.openById(archiveSpreadsheetId);
-  var propsalSS = SpreadsheetApp.openById(proposalSpreadsheetId);
+  const lock = LockService.getScriptLock();
 
-  var parent_sheet = activeSS.getSheetByName("vouchers");
-  var child_items_sheet = activeSS.getSheetByName("voucher_items");
-  var child_statuses_sheet = activeSS.getSheetByName("voucher_statuses");
-  var proposal_sheet = propsalSS.getSheetByName("proposals");
-
-  var archive_parent_sheet = archiveSS.getSheetByName("vouchers");
-  var archive_child_items_sheet = archiveSS.getSheetByName("voucher_items");
-  var archive_child_statuses_sheet = archiveSS.getSheetByName("voucher_statuses");
-
-  var parent_data = parent_sheet.getDataRange().getValues();
-  var child_items_data = child_items_sheet.getDataRange().getValues();
-  var child_statuses_data = child_statuses_sheet.getDataRange().getValues();
-  var proposal_data = proposal_sheet.getDataRange().getValues();
-
-  if (parent_data.length <= 1) {
-    Logger.log("no vouchers found to process.");
+  // Wait up to 30 seconds (30,000 ms) for another run to finish
+  if (!lock.tryLock(30000)) {
+    Logger.log("Another process is already running. Exiting.");
     return;
   }
+  
+  try {
 
-  if (proposal_data.length <= 1) {
-    Logger.log("no proposals found to process.");
-    return;
-  }
+    var activeSS = SpreadsheetApp.openById(activeSpreadsheetId);
+    var archiveSS = SpreadsheetApp.openById(archiveSpreadsheetId);
+    var propsalSS = SpreadsheetApp.openById(proposalSpreadsheetId);
 
-  // Build a list of active proposals
+    var voucher_sheet = activeSS.getSheetByName("vouchers");
+    var voucher_item_sheet = activeSS.getSheetByName("voucher_items");
+    var voucher_status_sheet = activeSS.getSheetByName("voucher_statuses");
+    var proposal_sheet = propsalSS.getSheetByName("proposals");
 
-  var proposal_headers = proposal_data[0];
-  var proposal_id_column_index = proposal_headers.indexOf("proposal_id");
-  //var paid_column_index = proposal_headers.indexOf("paid");
-  var paid_active_column_index = proposal_headers.indexOf("paid_active");
-  var paid_archive_column_index = proposal_headers.indexOf("paid_archive");
+    var archive_voucher_sheet = archiveSS.getSheetByName("vouchers");
+    var archive_voucher_item_sheet = archiveSS.getSheetByName("voucher_items");
+    var archive_voucher_status_sheet = archiveSS.getSheetByName("voucher_statuses");
 
-  var proposal_row_map = new Map();
-  for (var i = 1; i < proposal_data.length; i++) {
-    var row = proposal_data[i];
-    var raw_proposal_id = row[proposal_id_column_index];
-    var proposal_id = String(raw_proposal_id || "").trim();
-    if (proposal_id) {
-      proposal_row_map.set(proposal_id, i);
+    var voucher_data = voucher_sheet.getDataRange().getValues();
+    var voucher_item_data = voucher_item_sheet.getDataRange().getValues();
+    var voucher_status_data = voucher_status_sheet.getDataRange().getValues();
+    var proposal_data = proposal_sheet.getDataRange().getValues();
+
+    if (voucher_data.length <= 1) {
+      Logger.log("vouchers not found.");
+      return;
     }
-  }
 
-  //Logger.log("nbr of proposals " + proposal_row_map.size);
+    if (proposal_data.length <= 1) {
+      Logger.log("proposals not found.");
+      return;
+    }
 
+    // Build the list of proposals which may be affected by an archiving of voucher_items
 
-  // Find the column index for "Status" (assuming headers are at 0-indexed, adjust based on your header row)
+    var proposal_headers = proposal_data[0];
+    var proposal_id_column_index = proposal_headers.indexOf("proposal_id");
 
-  var parent_headers = parent_data[0];
-  var status_column_index = parent_headers.indexOf("status"); // Change to your exact status column name
-  var voucher_id_column_index = parent_headers.indexOf("voucher_id"); // Change to your parent ID column name
-  var changed_timestamp_column_index = parent_headers.indexOf("changed_timestamp");
+    var proposal_row_map = new Map();
+    for (var i = 1; i < proposal_data.length; i++) {
+      var row = proposal_data[i];
+      var raw_proposal_id = row[proposal_id_column_index];
+      var proposal_id = String(raw_proposal_id || "").trim();
+      if (proposal_id) {
+        proposal_row_map.set(proposal_id, i);
+      }
+    }
 
-  if (status_column_index === -1 || voucher_id_column_index === -1 || changed_timestamp_column_index === -1) {
-    Logger.log("status or voucher_id or changed_timestamp not found.");
-    return;
-  }
+    // Find the column index for "Status" (assuming headers are at 0-indexed, adjust based on your header row)
 
-  var parents_to_move = [];
-  var parent_rows_to_delete = [];
-  var parent_rows_to_archive = [];
+    var voucher_data_headers = voucher_data[0];
+    var status_column_index = voucher_data_headers.indexOf("status");
+    var voucher_id_column_index = voucher_data_headers.indexOf("voucher_id");
+    var changed_timestamp_column_index = voucher_data_headers.indexOf("changed_timestamp");
 
-  var now = new Date();
-  var days_old = 1; // archive after 1 day(s)
-  var archive_days_in_ms = days_old * 24 * 60 * 60 * 1000; // in milliseconds
+    if (status_column_index === -1 || voucher_id_column_index === -1 || changed_timestamp_column_index === -1) {
+      Logger.log("status or voucher_id or changed_timestamp not found.");
+      return;
+    }
 
-  // 1. Identify completed parents older than archive days old
+    var vouchers_to_move = [];
+    var vouchers_rows_to_delete = [];
+    var vouchers_rows_to_archive = [];
 
-  for (var i = parent_data.length - 1; i >= 1; i--) {
-    var row = parent_data[i];
-    var status = row[status_column_index];
-    var changed_timestamp_val = row[changed_timestamp_column_index];
+    var now = new Date();
+    var days_old = 8; // archive after 8 day(s)
+    var archive_days_in_ms = days_old * 24 * 60 * 60 * 1000; // in milliseconds
 
-    if (status && status.toString().trim().toLowerCase() === "completed" && changed_timestamp_val) {
-      var compDate = new Date(changed_timestamp_val);
+    // 1. Identify "Completed" vouchers older than archive days old
 
-      // Ensure it's a valid date
-      if (!isNaN(compDate.getTime())) {
-        var timeDifference = now - compDate;
-        if (timeDifference > archive_days_in_ms) {
-          parents_to_move.push(row);
-          parent_rows_to_delete.push(i + 1); // 1-indexed row number
-          parent_rows_to_archive.push(row[voucher_id_column_index]);
+    for (var i = voucher_data.length - 1; i >= 1; i--) {
+      var row = voucher_data[i];
+      var status = row[status_column_index];
+      var changed_timestamp_val = row[changed_timestamp_column_index];
+
+      if (status && status.toString().trim().toLowerCase() === "completed" && changed_timestamp_val) {
+        var changed_timestamp = new Date(changed_timestamp_val);
+
+        // Ensure it's a valid date
+        if (!isNaN(changed_timestamp.getTime())) {
+          var timeDifference = now - changed_timestamp;
+          if (timeDifference > archive_days_in_ms) {
+            vouchers_to_move.push(row);
+            vouchers_rows_to_delete.push(i + 1); // 1-indexed row number
+            vouchers_rows_to_archive.push(row[voucher_id_column_index]);
+          }
         }
       }
     }
-  }
 
-  if (parents_to_move.length === 0) {
-    Logger.log("No completed vouchers to archive.");
-    return;
-  }
+    if (vouchers_to_move.length === 0) {
+      Logger.log("No completed vouchers to archive.");
+      return;
+    }
 
-  // 2. Identify associated child rows (assuming child sheet has a foreign key column matching parent ID)
+    // 2. Identify associated child rows (assuming child sheet has a foreign key column matching parent ID)
 
-  var child_item_headers = child_items_data[0];
-  var child_items_voucher_id_column_index = child_item_headers.indexOf("voucher_id");
-  var child_items_proposal_id_column_index = child_item_headers.indexOf("proposal_id");
-  var child_items_no_vat_column_index = child_item_headers.indexOf("no_vat");
-  var child_items_vip_column_index = child_item_headers.indexOf("vip");
-  var child_items_vep_column_index = child_item_headers.indexOf("vep");
+    var voucher_item_data_headers = voucher_item_data[0];
+    var voucher_items_voucher_id_column_index = voucher_item_data_headers.indexOf("voucher_id");
+    var voucher_items_proposal_id_column_index = voucher_item_data_headers.indexOf("proposal_id");
+    var voucher_items_no_vat_column_index = voucher_item_data_headers.indexOf("no_vat");
+    var voucher_items_vip_column_index = voucher_item_data_headers.indexOf("vip");
+    var voucher_items_vep_column_index = voucher_item_data_headers.indexOf("vep");
 
-  var child_items_to_move = [];
-  var child_items_to_delete = [];
-  var totals_by_proposal = new Map();
+    var voucher_items_to_move = [];
+    var voucher_items_to_delete = [];
+    var paid_by_proposal = new Map();
 
-  if (child_items_voucher_id_column_index !== -1) {
-    for (var j = child_items_data.length - 1; j >= 1; j--) {
+    if (voucher_items_voucher_id_column_index !== -1) {
+      for (var j = voucher_item_data.length - 1; j >= 1; j--) {
 
-      var child_items_row = child_items_data[j];
-      var child_items_voucher_id = child_items_row[child_items_voucher_id_column_index];
+        var voucher_items_row = voucher_item_data[j];
+        var voucher_items_voucher_id = voucher_items_row[voucher_items_voucher_id_column_index];
 
-      var raw_child_items_no_vat = child_items_row[child_items_no_vat_column_index];
-      var child_items_no_vat = Number(raw_child_items_no_vat || 0);
+        var raw_voucher_items_no_vat = voucher_items_row[voucher_items_no_vat_column_index];
+        var voucher_items_no_vat = Number(raw_voucher_items_no_vat || 0);
 
-      var raw_child_items_vip = child_items_row[child_items_vip_column_index];
-      var child_items_vip = Number(raw_child_items_vip || 0);
+        var raw_voucher_items_vip = voucher_items_row[voucher_items_vip_column_index];
+        var voucher_items_vip = Number(raw_voucher_items_vip || 0);
 
-      var raw_child_items_vep = child_items_row[child_items_vep_column_index];
-      var child_items_vep = Number(raw_child_items_vep || 0);
+        var raw_voucher_items_vep = voucher_items_row[voucher_items_vep_column_index];
+        var voucher_items_vep = Number(raw_voucher_items_vep || 0);
 
-      if (parent_rows_to_archive.includes(child_items_voucher_id)) {
-        child_items_to_move.push(child_items_row);
-        child_items_to_delete.push(j + 1);
+        if (vouchers_rows_to_archive.includes(voucher_items_voucher_id)) {
+          voucher_items_to_move.push(voucher_items_row);
+          voucher_items_to_delete.push(j + 1);
 
-        var raw_child_items_proposal_id = child_items_row[child_items_proposal_id_column_index];
-        var child_items_proposal_id = String(raw_child_items_proposal_id || "").trim();
+          var raw_voucher_items_proposal_id = voucher_items_row[voucher_items_proposal_id_column_index];
+          var voucher_items_proposal_id = String(raw_voucher_items_proposal_id || "").trim();
 
-        if (child_items_proposal_id) {
-    	  var subtotal = (child_items_no_vat + child_items_vip + child_items_vep);
-          totals_by_proposal.set(child_items_proposal_id,
-            roundCurrency((totals_by_proposal.get(child_items_proposal_id) || 0) + subtotal));
+          if (voucher_items_proposal_id) {
+            var subtotal = (voucher_items_no_vat + voucher_items_vip + voucher_items_vep);
+            paid_by_proposal.set(voucher_items_proposal_id,
+              roundCurrency((paid_by_proposal.get(voucher_items_proposal_id) || 0) + subtotal));
+          }
+        }
+
+      }
+    }
+
+    // 3. Update the physically-stored proposal paid_active and paid_archive columns
+
+    var paid_active_column_index = proposal_headers.indexOf("paid_active");
+    var paid_archive_column_index = proposal_headers.indexOf("paid_archive");
+
+    paid_by_proposal.forEach((archived_subtotal, proposal_id) => {
+      const prm_index = proposal_row_map.get(proposal_id);
+      if (prm_index !== undefined) {
+        var row = proposal_data[prm_index];
+
+        var raw_paid_active = row[paid_active_column_index];
+        var paid_active = Number(raw_paid_active || 0);
+
+        var raw_paid_archive = row[paid_archive_column_index];
+        var paid_archive = Number(raw_paid_archive || 0);
+
+        var new_paid_active = roundCurrency(paid_active - archived_subtotal);
+        var new_paid_archive = roundCurrency(paid_archive + archived_subtotal);
+
+        proposal_sheet.getRange(prm_index + 1, paid_active_column_index + 1).setValue(new_paid_active);
+        proposal_sheet.getRange(prm_index + 1, paid_archive_column_index + 1).setValue(new_paid_archive);
+      }
+    });
+
+    // 4. Identify another associated child set of rows (assuming child sheet has a foreign key column matching parent ID)
+
+    var voucher_statuses_headers = voucher_status_data[0];
+    var voucher_statuses_voucher_id_column_index = voucher_statuses_headers.indexOf("voucher_id");
+
+    var voucher_statuses_to_move = [];
+    var voucher_statuses_rowsToDelete = [];
+
+    if (voucher_statuses_voucher_id_column_index !== -1) {
+      for (var j = voucher_status_data.length - 1; j >= 1; j--) {
+
+        var voucher_statuses_row = voucher_status_data[j];
+        var voucher_statuses_voucher_id = voucher_statuses_row[voucher_statuses_voucher_id_column_index];
+
+        if (vouchers_rows_to_archive.includes(voucher_statuses_voucher_id)) {
+          voucher_statuses_to_move.push(voucher_statuses_row);
+          voucher_statuses_rowsToDelete.push(j + 1);
         }
       }
-
     }
-  }
 
-  // 3. Update the physically stored Proposal paid values
+    // 5. Append to Archive Sheets
 
-  totals_by_proposal.forEach((archived_subtotal, proposal_id) => {
-    const prm_index = proposal_row_map.get(proposal_id);
-    if (prm_index !== undefined) {
-      var row = proposal_data[prm_index];
+    vouchers_to_move.forEach(function (row) {
+      archive_voucher_sheet.appendRow(row);
+    });
 
-      //var raw_paid = row[paid_column_index];
-      //var paid = Number(raw_paid || 0);
-
-      var raw_paid_active = row[paid_active_column_index];
-      var paid_active = Number(raw_paid_active || 0);
-
-      var raw_paid_archive = row[paid_archive_column_index];
-      var paid_archive = Number(raw_paid_archive || 0);
-
-	  var new_paid_active  = roundCurrency(paid_active  - archived_subtotal);
-      var new_paid_archive = roundCurrency(paid_archive + archived_subtotal);
-      //var new_paid         = roundCurrency(paid - archived_subtotal);
-
-      proposal_sheet.getRange(prm_index + 1, paid_active_column_index + 1).setValue(new_paid_active);
-      proposal_sheet.getRange(prm_index + 1, paid_archive_column_index + 1).setValue(new_paid_archive);
+    if (voucher_items_to_move.length > 0) {
+      voucher_items_to_move.forEach(function (row) {
+        archive_voucher_item_sheet.appendRow(row);
+      });
     }
-  });
 
-  // 4. Identify another associated child set of rows (assuming child sheet has a foreign key column matching parent ID)
+    if (voucher_statuses_to_move.length > 0) {
+      voucher_statuses_to_move.forEach(function (row) {
+        archive_voucher_status_sheet.appendRow(row);
+      });
+    }
 
-  //var child_statuses_headers = child_statuses_data[0];
-  //var child_statuses_voucher_id_column_index = child_statuses_headers.indexOf("voucher_id");
+    // 6. Delete from Active Sheets (Delete from bottom up to avoid shifting index issues)
 
-  //var child_statuses_to_move = [];
-  //var child_statuses_rowsToDelete = [];
+    voucher_statuses_rowsToDelete.sort(function (a, b) {
+      return b - a;
+    }).forEach(function (rowNum) {
+      voucher_status_sheet.deleteRow(rowNum);
+    });
 
-  //if (child_statuses_voucher_id_column_index !== -1) {
-  //  for (var j = child_statuses_data.length - 1; j >= 1; j--) {
+    voucher_items_to_delete.sort(function (a, b) {
+      return b - a;
+    }).forEach(function (rowNum) {
+      voucher_item_sheet.deleteRow(rowNum);
+    });
 
-  //    var child_statuses_row = child_statuses_data[j];
-  //   var child_statuses_voucher_id = child_statuses_row[child_statuses_voucher_id_column_index];
+    vouchers_rows_to_delete.sort(function (a, b) {
+      return b - a;
+    }).forEach(function (rowNum) {
+      voucher_sheet.deleteRow(rowNum);
+    });
 
-  //    if (parent_rows_to_archive.includes(child_statuses_voucher_id)) {
-  //     child_statuses_to_move.push(child_statuses_row);
-  //      child_statuses_rowsToDelete.push(j + 1);
-  //    }
-  //  }
-  //}
+    Logger.log(
+      `Successfully archived ${vouchers_to_move.length} vouchers, ` + 
+      `${voucher_items_to_move.length} voucher_items, and ` + 
+      `${voucher_statuses_to_move.length} voucher_statuses`);
 
-  // 5. Append to Archive Sheets
+    SpreadsheetApp.flush(); // Push pending edits before releasing the lock
+    
+  } finally {
+    lock.releaseLock();
+  }   
 
-  //parents_to_move.forEach(function(row) {
-  //  archive_parent_sheet.appendRow(row);
-  //});
-
-  //if (child_items_to_move.length > 0) {
-  //  child_items_to_move.forEach(function(row) {
-  //    archive_child_items_sheet.appendRow(row);
-  //  });
-  //}
-
-  //if (child_statuses_to_move.length > 0) {
-  //  child_statuses_to_move.forEach(function(row) {
-  //    archive_child_statuses_sheet.appendRow(row);
-  //  });
-  //}
-
-  // 6. Delete from Active Sheets (Delete from bottom up to avoid shifting index issues)
-
-  //child_statuses_rowsToDelete.sort(function(a, b) { return b - a; }).forEach(function(rowNum) {
-  //  child_statuses_sheet.deleteRow(rowNum);
-  //});
-
-  //child_items_to_delete.sort(function(a, b) { return b - a; }).forEach(function(rowNum) {
-  //  child_items_sheet.deleteRow(rowNum);
-  //});
-
-  //parent_rows_to_delete.sort(function(a, b) { return b - a; }).forEach(function(rowNum) {
-  //  parent_sheet.deleteRow(rowNum);
-  //});
-
-  //Logger.log("Successfully archived " + parents_to_move.length + " vouchers, " + child_items_to_move.length + " voucher_items, and " + child_statuses_to_move.length + " voucher_statuses");
 }
 
+// ------------------------------------------------------------
+//
+//  Utility function for rouding "Price" columms to 2 decimals
+//
 
 function roundCurrency(value) {
   const num = Number(value);
-  if (!Number.isFinite(num)) return 0;
+  if (!Number.isFinite(num))
+    return 0;
   return Math.round((num + Number.EPSILON) * 100) / 100;
 }
