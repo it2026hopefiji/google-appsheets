@@ -321,3 +321,176 @@ function roundCurrency(value) {
     return 0;
   return Math.round((num + Number.EPSILON) * 100) / 100;
 }
+
+
+// ------------------------------------------------------------
+//
+//  Recalculate (physical) columns for active proposals only:
+//
+//    paid
+//    paid_active
+//    paid_archive
+//
+//
+//  MOTIVIATION: This functionality is provided in case there
+//  are discrepancies in the physical-columns due to a bug,
+//  or the google sheets environment general issues, as it
+//  re-calculates (resets) all the paid amounts.
+//
+//
+//  WARNING: This is an extremely circumstance to execute 
+//           this script.  It can take a long time to complete.
+//
+//
+
+function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, proposalSpreadsheetId) {
+
+  const lock = LockService.getScriptLock();
+
+  // Wait up to 30 seconds (30,000 ms) for another run to finish
+  if (!lock.tryLock(30000)) {
+    Logger.log("Another process is already running. Exiting.");
+    return;
+  }
+  
+  try {
+
+    var activeSS = SpreadsheetApp.openById(activeSpreadsheetId);
+    var archiveSS = SpreadsheetApp.openById(archiveSpreadsheetId);
+    var proposalSS = SpreadsheetApp.openById(proposalSpreadsheetId);
+
+    var active_voucher_item_sheet = activeSS.getSheetByName("voucher_items");
+    var archive_voucher_item_sheet = archiveSS.getSheetByName("voucher_items");
+    var proposal_sheet = proposalSS.getSheetByName("proposals");
+
+    var active_voucher_item_data = active_voucher_item_sheet.getDataRange().getValues();
+    var archive_voucher_item_data = archive_voucher_item_sheet.getDataRange().getValues();
+    var proposal_data = proposal_sheet.getDataRange().getValues();
+
+    if (proposal_data.length <= 1) {
+      Logger.log("proposals not found.");
+      return;
+    }
+
+    // 1. Build the list of active proposals
+
+    var proposal_headers = proposal_data[0];
+    var proposal_id_column_index = proposal_headers.indexOf("proposal_id");
+
+    var unique_proposals = new Map();
+    for (var i = 1; i < proposal_data.length; i++) {
+      var row = proposal_data[i];
+      var raw_proposal_id = row[proposal_id_column_index];
+      var proposal_id = String(raw_proposal_id || "").trim();
+      if (proposal_id) {
+        unique_proposals.set(proposal_id, 
+          { index: i, paid: 0.00, paid_active: 0.00, paid_archive: 0.00 }
+        );
+      }
+    }
+
+    // 2. Identify the active voucher_items
+
+    var voucher_item_data_headers = active_voucher_item_data[0];
+    var voucher_items_proposal_id_column_index = voucher_item_data_headers.indexOf("proposal_id");
+    var voucher_items_no_vat_column_index = voucher_item_data_headers.indexOf("no_vat");
+    var voucher_items_vip_column_index = voucher_item_data_headers.indexOf("vip");
+    var voucher_items_vep_column_index = voucher_item_data_headers.indexOf("vep");
+
+    if (voucher_items_proposal_id_column_index !== -1) {
+      for (var j = active_voucher_item_data.length - 1; j >= 1; j--) {
+
+        var active_voucher_items_row = active_voucher_item_data[j];
+        var raw_voucher_items_proposal_id = active_voucher_items_row[voucher_items_proposal_id_column_index];
+        var voucher_items_proposal_id = String(raw_voucher_items_proposal_id || "").trim();
+        
+        if (voucher_items_proposal_id) {
+          
+          var raw_voucher_items_no_vat = active_voucher_items_row[voucher_items_no_vat_column_index];
+          var voucher_items_no_vat = Number(raw_voucher_items_no_vat || 0);
+
+          var raw_voucher_items_vip = active_voucher_items_row[voucher_items_vip_column_index];
+          var voucher_items_vip = Number(raw_voucher_items_vip || 0);
+
+          var raw_voucher_items_vep = active_voucher_items_row[voucher_items_vep_column_index];
+          var voucher_items_vep = Number(raw_voucher_items_vep || 0);
+
+          var subtotal = (voucher_items_no_vat + voucher_items_vip + voucher_items_vep);
+          
+          var proposal = unique_proposals.get(voucher_items_proposal_id);
+          if (proposal) {
+            proposal.paid        = roundCurrency((proposal.paid        || 0) + subtotal);
+            proposal.paid_active = roundCurrency((proposal.paid_active || 0) + subtotal);
+            
+            //Logger.log(`${proposal} running total paid: ${proposal.paid} `);
+          }
+        }
+
+      }
+    }
+
+    // 3. Identify the archive voucher_items
+
+    var voucher_item_data_headers = archive_voucher_item_data[0];
+    var voucher_items_proposal_id_column_index = voucher_item_data_headers.indexOf("proposal_id");
+    var voucher_items_no_vat_column_index = voucher_item_data_headers.indexOf("no_vat");
+    var voucher_items_vip_column_index = voucher_item_data_headers.indexOf("vip");
+    var voucher_items_vep_column_index = voucher_item_data_headers.indexOf("vep");
+
+    if (voucher_items_proposal_id_column_index !== -1) {
+      for (var j = archive_voucher_item_data.length - 1; j >= 1; j--) {
+
+        var archive_voucher_items_row = archive_voucher_item_data[j];
+        var raw_voucher_items_proposal_id = archive_voucher_items_row[voucher_items_proposal_id_column_index];
+        var voucher_items_proposal_id = String(raw_voucher_items_proposal_id || "").trim();
+        
+        if (voucher_items_proposal_id) {
+          
+          var raw_voucher_items_no_vat = archive_voucher_items_row[voucher_items_no_vat_column_index];
+          var voucher_items_no_vat = Number(raw_voucher_items_no_vat || 0);
+
+          var raw_voucher_items_vip = archive_voucher_items_row[voucher_items_vip_column_index];
+          var voucher_items_vip = Number(raw_voucher_items_vip || 0);
+
+          var raw_voucher_items_vep = archive_voucher_items_row[voucher_items_vep_column_index];
+          var voucher_items_vep = Number(raw_voucher_items_vep || 0);
+
+          var subtotal = (voucher_items_no_vat + voucher_items_vip + voucher_items_vep);
+          
+          var proposal = unique_proposals.get(voucher_items_proposal_id);
+          if (proposal) {
+            proposal.paid         = roundCurrency((proposal.paid         || 0) + subtotal);
+            proposal.paid_archive = roundCurrency((proposal.paid_archive || 0) + subtotal);
+            
+            //Logger.log(`${proposal} running total paid: ${proposal.paid} `);
+          }
+        }
+
+      }
+    }
+
+    // 4. Update the physically-stored proposal paid_active and paid_archive columns
+
+    var paid_column_index = proposal_headers.indexOf("paid");
+    var paid_active_column_index = proposal_headers.indexOf("paid_active");
+    var paid_archive_column_index = proposal_headers.indexOf("paid_archive");
+
+    unique_proposals.forEach((proposal, proposal_id) => {
+      var proposal = unique_proposals.get(proposal_id);
+      if (proposal.index !== undefined) {
+        proposal_sheet.getRange(proposal.index + 1, paid_column_index         + 1).setValue(proposal.paid);
+        proposal_sheet.getRange(proposal.index + 1, paid_active_column_index  + 1).setValue(proposal.paid_active);
+        proposal_sheet.getRange(proposal.index + 1, paid_archive_column_index + 1).setValue(proposal.paid_archive);
+      }
+    });    
+    
+    Logger.log(`Successfully recalculated the paid amounts for ${unique_proposals.size} proposals.`);
+
+    SpreadsheetApp.flush(); // Push pending edits before releasing the lock
+    
+  } finally {
+    lock.releaseLock();
+  }   
+
+}
+
