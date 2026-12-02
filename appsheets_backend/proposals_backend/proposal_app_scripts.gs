@@ -8,7 +8,7 @@
 //
 //
 
-function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId) {
+function archive_completed_proposals(activeSpreadsheetId, archiveSpreadsheetId) {
 
   const lock = LockService.getScriptLock();
 
@@ -180,7 +180,7 @@ function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId) {
 // store and edit a proposals' details.
 //
 
-function createDocFromTemplate(proposal_id, templateDocId, targetFolderId) {
+function create_google_doc_from_template(proposal_id, templateDocId, targetFolderId) {
 
   // 1. Make a copy of the template document into a subfolder and determine which subfolder to target
   var templateFile = DriveApp.getFileById(templateDocId);
@@ -188,7 +188,7 @@ function createDocFromTemplate(proposal_id, templateDocId, targetFolderId) {
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const folderName = `${year}-${month}`;
-  const folder = createSubfolderIfNotExists(folderName, targetFolderId)
+  const folder = create_google_drive_folder_if_not_exists(folderName, targetFolderId)
     var newDocFile = templateFile.makeCopy(proposal_id, folder);
 
   // 2. Open the new document
@@ -207,7 +207,7 @@ function createDocFromTemplate(proposal_id, templateDocId, targetFolderId) {
 // Destroy a Google Doc by its URL.
 //
 
-function deleteDocByUrl(docUrl) {
+function delete_google_doc_by_url(docUrl) {
   if (!docUrl)
     return;
 
@@ -230,7 +230,7 @@ function deleteDocByUrl(docUrl) {
 // Utility function to create a folder, if necessary
 //
 
-function createSubfolderIfNotExists(folderName, parentFolderId) {
+function create_google_drive_folder_if_not_exists(folderName, parentFolderId) {
 
   const parentFolder = DriveApp.getFolderById(parentFolderId);
   const folders = parentFolder.getFoldersByName(folderName);
@@ -245,9 +245,14 @@ function createSubfolderIfNotExists(folderName, parentFolderId) {
 // Utility function to delete a file by path rather than URL
 //
 
-function deleteFileByPath(filePath) {
+function delete_file_by_path(filePath, fileFolder) {
   if (!filePath || typeof filePath !== 'string' || filePath.trim() === "") {
-    Logger.log("Invalid or empty file path provided.");
+    Logger.log("Invalid or empty filePath provided.");
+    return;
+  }
+
+  if (!fileFolder || typeof fileFolder !== 'string' || fileFolder.trim() === "") {
+    Logger.log("Invalid or empty fileFolder provided.");
     return;
   }
 
@@ -256,12 +261,9 @@ function deleteFileByPath(filePath) {
   var pathParts = filePath.split('/');
   var fileName = pathParts.pop(); // The final part is the file name
 
-  // Start searching from the root Drive folder
-  // (If your app folder is nested, you can replace getRootFolder() with getFoldersByName('appsheet').next()...)
-  //var currentFolder = DriveApp.getRootFolder();
-  var currentFolder = DriveApp.getFoldersByName("appsheets_backend").next().getFoldersByName("proposals_backend").next();
-
   // Navigate down the folder hierarchy
+  const currentFolder = get_folder_by_path(fileFolder);
+
   for (var i = 0; i < pathParts.length; i++) {
     var folderName = pathParts[i];
     var subFolders = currentFolder.getFoldersByName(folderName);
@@ -270,11 +272,11 @@ function deleteFileByPath(filePath) {
       currentFolder = subFolders.next();
     } else {
       Logger.log("Folder not found in path: " + folderName);
-      return; // Exit if the folder path doesn't exist
+      return;
     }
   }
 
-  // Find and trash the file inside the target folder
+  // Find and delete the file inside the target folder
   var files = currentFolder.getFilesByName(fileName);
   var deletedCount = 0;
 
@@ -290,13 +292,42 @@ function deleteFileByPath(filePath) {
   }
 }
 
+// ------------------------------------------------------------
+//
+// Traverse a path from the root of a Google Drive
+//
+
+function get_folder_by_path(pathStr, startFolder = DriveApp.getRootFolder()) {
+  if (typeof pathStr !== 'string' || !pathStr.trim()) {
+    throw new Error('Folder path must be a non-empty string.');
+  }
+
+  const segments = pathStr
+    .split('/')
+    .map(segment => segment.trim())
+    .filter(segment => segment.length > 0);
+
+  let currentFolder = startFolder;
+
+  for (const folderName of segments) {
+    const folders = currentFolder.getFoldersByName(folderName);
+    if (!folders.hasNext()) {
+      throw new Error(`Folder "${folderName}" not found while traversing path "${pathStr}".`);
+    }
+
+    currentFolder = folders.next();
+  }
+
+  return currentFolder;
+}
+
 
 // ------------------------------------------------------------
 //
 // Create a PDF file from a Google Doc
 //
 
-function convertDocUrlToPdf(docUrl) {
+function create_pdf_file_from_google_doc(docUrl) {
 
   if (!docUrl)
     return '';
