@@ -12,7 +12,7 @@
 //
 //
 
-function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposalSpreadsheetId) {
+function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, proposalSpreadsheetId) {
 
   const lock = LockService.getScriptLock();
 
@@ -165,9 +165,9 @@ function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposa
             
             var proposal = unique_proposals.get(voucher_items_proposal_id);
             if (proposal) {
-              var subtotal = roundCurrency(voucher_items_no_vat + voucher_items_vip + voucher_items_vep);
-              proposal.paid_active  = roundCurrency((proposal.paid_active  || 0) - subtotal);
-              proposal.paid_archive = roundCurrency((proposal.paid_archive || 0) + subtotal);
+              var subtotal = round_currency(voucher_items_no_vat + voucher_items_vip + voucher_items_vep);
+              proposal.paid_active  = round_currency((proposal.paid_active  || 0) - subtotal);
+              proposal.paid_archive = round_currency((proposal.paid_archive || 0) + subtotal);
             }
           }
         }
@@ -264,7 +264,7 @@ function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposa
 //  Utility function for rouding "Price" columms to 2 decimals
 //
 
-function roundCurrency(value) {
+function round_currency(value) {
   const num = Number(value);
   if (!Number.isFinite(num))
     return 0;
@@ -368,8 +368,8 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
           
           var proposal = unique_proposals.get(voucher_items_proposal_id);
           if (proposal) {
-            proposal.paid        = roundCurrency((proposal.paid        || 0) + subtotal);
-            proposal.paid_active = roundCurrency((proposal.paid_active || 0) + subtotal);
+            proposal.paid        = round_currency((proposal.paid        || 0) + subtotal);
+            proposal.paid_active = round_currency((proposal.paid_active || 0) + subtotal);
             
             //Logger.log(`${proposal} running total paid: ${proposal.paid} `);
           }
@@ -408,8 +408,8 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
           
           var proposal = unique_proposals.get(voucher_items_proposal_id);
           if (proposal) {
-            proposal.paid         = roundCurrency((proposal.paid         || 0) + subtotal);
-            proposal.paid_archive = roundCurrency((proposal.paid_archive || 0) + subtotal);
+            proposal.paid         = round_currency((proposal.paid         || 0) + subtotal);
+            proposal.paid_archive = round_currency((proposal.paid_archive || 0) + subtotal);
             
             //Logger.log(`${proposal} running total paid: ${proposal.paid} `);
           }
