@@ -52,18 +52,32 @@ function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposa
       return;
     }
 
-    // Build the list of proposals which may be affected by an archiving of voucher_items
+    // Build the list of proposals which may be affected by archiving of voucher_items
 
     var proposal_headers = proposal_data[0];
     var proposal_id_column_index = proposal_headers.indexOf("proposal_id");
+    var proposal_paid_active_column_index  = proposal_headers.indexOf("paid_active");
+    var proposal_paid_archive_column_index = proposal_headers.indexOf("paid_archive");
 
-    var proposal_row_map = new Map();
+    var unique_proposals = new Map();
     for (var i = 1; i < proposal_data.length; i++) {
       var row = proposal_data[i];
+      
       var raw_proposal_id = row[proposal_id_column_index];
       var proposal_id = String(raw_proposal_id || "").trim();
       if (proposal_id) {
-        proposal_row_map.set(proposal_id, i);
+        
+        var raw_paid_active = row[proposal_paid_active_column_index];
+        var paid_active = Number(raw_paid_active || 0);
+
+        var raw_paid_archive = row[proposal_paid_archive_column_index];
+        var paid_archive = Number(raw_paid_archive || 0);
+      
+        unique_proposals.set(proposal_id, 
+          { index: i, paid_active: paid_active, paid_archive: paid_archive }
+        );
+
+        //Logger.log(`proposal ${proposal_id} initial paid_active: ${paid_active}, paid_archive: ${paid_archive}`);
       }
     }
 
@@ -125,7 +139,6 @@ function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposa
 
     var voucher_items_to_move = [];
     var voucher_items_to_delete = [];
-    var paid_by_proposal = new Map();
 
     if (voucher_items_voucher_id_column_index !== -1) {
       for (var j = voucher_item_data.length - 1; j >= 1; j--) {
@@ -141,18 +154,21 @@ function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposa
 
         var raw_voucher_items_vep = voucher_items_row[voucher_items_vep_column_index];
         var voucher_items_vep = Number(raw_voucher_items_vep || 0);
-
+       
         if (vouchers_rows_to_archive.includes(voucher_items_voucher_id)) {
           voucher_items_to_move.push(voucher_items_row);
           voucher_items_to_delete.push(j + 1);
 
           var raw_voucher_items_proposal_id = voucher_items_row[voucher_items_proposal_id_column_index];
           var voucher_items_proposal_id = String(raw_voucher_items_proposal_id || "").trim();
-
           if (voucher_items_proposal_id) {
-            var subtotal = (voucher_items_no_vat + voucher_items_vip + voucher_items_vep);
-            paid_by_proposal.set(voucher_items_proposal_id,
-              roundCurrency((paid_by_proposal.get(voucher_items_proposal_id) || 0) + subtotal));
+            
+            var proposal = unique_proposals.get(voucher_items_proposal_id);
+            if (proposal) {
+              var subtotal = roundCurrency(voucher_items_no_vat + voucher_items_vip + voucher_items_vep);
+              proposal.paid_active  = roundCurrency((proposal.paid_active  || 0) - subtotal);
+              proposal.paid_archive = roundCurrency((proposal.paid_archive || 0) + subtotal);
+            }
           }
         }
 
@@ -161,27 +177,15 @@ function archiveCompletedRows(activeSpreadsheetId, archiveSpreadsheetId, proposa
 
     // 3. Update the physically-stored proposal paid_active and paid_archive columns
 
-    var paid_active_column_index = proposal_headers.indexOf("paid_active");
-    var paid_archive_column_index = proposal_headers.indexOf("paid_archive");
-
-    paid_by_proposal.forEach((archived_subtotal, proposal_id) => {
-      const prm_index = proposal_row_map.get(proposal_id);
-      if (prm_index !== undefined) {
-        var row = proposal_data[prm_index];
-
-        var raw_paid_active = row[paid_active_column_index];
-        var paid_active = Number(raw_paid_active || 0);
-
-        var raw_paid_archive = row[paid_archive_column_index];
-        var paid_archive = Number(raw_paid_archive || 0);
-
-        var new_paid_active = roundCurrency(paid_active - archived_subtotal);
-        var new_paid_archive = roundCurrency(paid_archive + archived_subtotal);
-
-        proposal_sheet.getRange(prm_index + 1, paid_active_column_index + 1).setValue(new_paid_active);
-        proposal_sheet.getRange(prm_index + 1, paid_archive_column_index + 1).setValue(new_paid_archive);
+    unique_proposals.forEach((proposal, proposal_id) => {
+      var proposal = unique_proposals.get(proposal_id);
+      if (proposal.index !== undefined) {
+        proposal_sheet.getRange(proposal.index + 1, proposal_paid_active_column_index  + 1).setValue(proposal.paid_active);
+        proposal_sheet.getRange(proposal.index + 1, proposal_paid_archive_column_index + 1).setValue(proposal.paid_archive);
+        
+        //Logger.log(`proposal ${proposal_id} set paid_active: ${proposal.paid_active}, paid_archive: ${proposal.paid_archive}`);
       }
-    });
+    });    
 
     // 4. Identify another associated child set of rows (assuming child sheet has a foreign key column matching parent ID)
 
@@ -417,15 +421,15 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
     // 4. Update the physically-stored proposal paid_active and paid_archive columns
 
     var paid_column_index = proposal_headers.indexOf("paid");
-    var paid_active_column_index = proposal_headers.indexOf("paid_active");
-    var paid_archive_column_index = proposal_headers.indexOf("paid_archive");
+    var proposal_paid_active_column_index = proposal_headers.indexOf("paid_active");
+    var proposal_paid_archive_column_index = proposal_headers.indexOf("paid_archive");
 
     unique_proposals.forEach((proposal, proposal_id) => {
       var proposal = unique_proposals.get(proposal_id);
       if (proposal.index !== undefined) {
         proposal_sheet.getRange(proposal.index + 1, paid_column_index         + 1).setValue(proposal.paid);
-        proposal_sheet.getRange(proposal.index + 1, paid_active_column_index  + 1).setValue(proposal.paid_active);
-        proposal_sheet.getRange(proposal.index + 1, paid_archive_column_index + 1).setValue(proposal.paid_archive);
+        proposal_sheet.getRange(proposal.index + 1, proposal_paid_active_column_index  + 1).setValue(proposal.paid_active);
+        proposal_sheet.getRange(proposal.index + 1, proposal_paid_archive_column_index + 1).setValue(proposal.paid_archive);
       }
     });    
     
@@ -438,4 +442,3 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
   }   
 
 }
-
