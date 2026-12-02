@@ -25,12 +25,12 @@ function remove_empty_rows_from_sheet(spreadsheet_id, sheet_name) {
 	  
     const result_by_id = open_target_spreadsheet_by_id(spreadsheet_id);
     if (!result_by_id.ok) {
-      console.error(result_by_id.error);
+      throw new Error(result_by_id.error);
     }
     else {
       const result_sheet = get_target_sheet(result_by_id.spreadsheet, sheet_name);
       if (!result_sheet.ok) {
-        console.error(result_sheet.error);
+        throw new Error(result_sheet.error);
       }
       else {
         var range = result_sheet.sheet.getDataRange();
@@ -58,7 +58,6 @@ function remove_empty_rows_from_sheet(spreadsheet_id, sheet_name) {
     }
 
     SpreadsheetApp.flush(); // Push pending edits before releasing the lock
-    
 
   } finally {
     lock.releaseLock();
@@ -79,7 +78,7 @@ function open_target_spreadsheet_by_id(sheet_id) {
   } catch (err) {
     return {
       ok: false,
-      error: `open_target_spreadsheet_by_id: openById failed for ID "${sheet_id}": ${err.message}`;
+      error: `open_target_spreadsheet_by_id: openById failed for ID "${sheet_id}": ${err.message}`
     };
   }
 }
