@@ -23,35 +23,94 @@ function remove_empty_rows_from_sheet(spreadsheet_id, sheet_name) {
   
   try {
 	  
-    var spreadsheet = SpreadsheetApp.openById(spreadsheet_id);
-    var sheet = spreadsheet.getSheetByName(sheet_name);
-    var range = sheet.getDataRange();
-    var rows = range.getValues();
-    var rows_removed = 0;
+    const result_by_id = open_target_spreadsheet_by_id(spreadsheet_id);
+    if (!result_by_id.ok) {
+      console.error(result_by_id.error);
+    }
+    else {
+      const result_sheet = get_target_sheet(result_by_id.spreadsheet, sheet_name);
+      if (!result_sheet.ok) {
+        console.error(result_sheet.error);
+      }
+      else {
+        var range = result_sheet.sheet.getDataRange();
+        var rows = range.getValues();
+        var rows_removed = 0;
 
-    // Loop backwards from the bottom to avoid row-shifting index errors when deleting
-    for (var i = rows.length - 1; i >= 0; i--) {
-      // Check if the row is completely empty.
-      // 'i > 0' ensures your header row (row 1) is never accidentally deleted.
-      if (i > 0) {
-        var isEmpty = rows[i].every(function (cell) {
-          return cell === "" || cell === null;
-        });
+        // Loop backwards from the bottom to avoid row-shifting index errors when deleting
+        for (var i = rows.length - 1; i >= 0; i--) {
+          // Check if the row is completely empty.
+          // 'i > 0' ensures your header row (row 1) is never accidentally deleted.
+          if (i > 0) {
+            var isEmpty = rows[i].every(function (cell) {
+              return cell === "" || cell === null;
+            });
 
-        if (isEmpty) {
-          sheet.deleteRow(i + 1); // Apps Script rows are 1-indexed (+1)
-          rows_removed++;
+            if (isEmpty) {
+              sheet.deleteRow(i + 1); // Apps Script rows are 1-indexed (+1)
+              rows_removed++;
+            }
+          }
         }
+
+        Logger.log("Removed " + rows_removed + " rows from " + sheet_name + " in " + result_by_id.name );
       }
     }
 
     SpreadsheetApp.flush(); // Push pending edits before releasing the lock
     
+
   } finally {
     lock.releaseLock();
   }   
 
-  Logger.log("Removed " + rows_removed + " rows from " + sheet_name);
 }
 
 // ------------------------------------------------------------
+
+function open_target_spreadsheet_by_id(sheet_id) {
+  try {
+    const ss = SpreadsheetApp.openById(sheet_id);
+    return {
+      ok: true,
+      name: ss.getName(),
+      spreadsheet: ss
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `open_target_spreadsheet_by_id: openById failed for ID "${sheet_id}": ${err.message}`;
+    };
+  }
+}
+
+// ------------------------------------------------------------
+
+function get_target_sheet(spreadsheet, sheet_name) {
+  if (!spreadsheet) {
+    return {
+      ok: false,
+      error: `get_target_sheet: Spreadsheet object is missing or null.`
+    };
+  }
+
+  if (!sheet_name || typeof sheet_name !== 'string') {
+    return {
+      ok: false,
+      error: `get_target_sheet: Sheet name is empty or invalid.`
+    };
+  }
+
+  const sheet = spreadsheet.getSheetByName(sheet_name);
+  if (!sheet) {
+    return {
+      ok: false,
+      error: `get_target_sheet: getSheetByName returned null for Sheet name "${sheet_name}" in "${spreadsheet.getName()}`
+    };
+  }
+
+  return {
+    ok: true,
+    sheet: sheet
+  };
+}
