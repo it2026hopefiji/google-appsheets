@@ -1,13 +1,14 @@
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Test Tools')
-    .addItem('1. Generate 10 Rows Test Data', 'generateTestData')
-    .addItem('2. Backup Test Sheets', 'backupToTempTabs')
-    .addItem('3. Restore Test Sheets', 'restoreFromTempTabs')
+    .addItem('1. Generate 10 Rows Test Data', 'generate_test_data')
+    .addItem('2. Backup to Temp Tabs', 'backup_to_temp_tabs')
+    .addItem('3. Restore from to Temp Tabs', 'restore_from_temp_tabs')
     .addToUi();
 }
 
-function generateTestData() {
+function generate_test_data() {
   const statuses = ['Draft', 'Rejected', 'In Progress', 'Completed', 'Pending Approval', 'Pending Completion'];
   const departments = ['Finance', 'Operations/Support'];
   const types = ['Fund Request', 'Reimbursement'];
@@ -80,10 +81,10 @@ function generateTestData() {
   sheet_statuses.getRange(startRow_statuses, 1, rows_status.length, rows_status[0].length).setValues(rows_status);
 }
 
-const TEST_TABS = ['Proposals'];
+const TEST_TABS = ['proposals', 'proposal_statuses', 'proposal_attachments'];
 const BACKUP_PREFIX = '_TestBackup_';
 
-function backupToTempTabs() {
+function backup_to_temp_tabs() {
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
@@ -103,7 +104,7 @@ function backupToTempTabs() {
   ss.toast('Created temporary backup tabs.');
 }
 
-function restoreFromTempTabs() {
+function restore_from_temp_tabs() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
   TEST_TABS.forEach((name) => {
