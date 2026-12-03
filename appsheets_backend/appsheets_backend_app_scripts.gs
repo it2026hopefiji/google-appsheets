@@ -1,17 +1,32 @@
 
 // ------------------------------------------------------------
+//  
+//  Date Created.   2026-12-03
+//  Author.         K.Gulden
 //
-//  When users delete records directly in an AppSheet-driven Google Sheet
-//  (or if an action clears out a row's contents without physically removing
-//  the row), it leaves behind empty or "gapped" rows.
+//  Preamble:
 //
-//  Should These Empty Rows Be Removed?
-//
-//    Yes, absolutely. Leaving blank rows scattered in the middle of
-//    your sheet creates several operational and performance problem.
+//  "App Scripts" is the working title given to any
+//  Google App Scripts which are available to any
+//  Google App Sheet app by merely referencing it.
 //
 
+// ------------------------------------------------------------
+//
 function remove_empty_rows_from_sheet(spreadsheet_id, sheet_name) {
+//
+//
+//   When users delete records directly in an AppSheet-driven Google Sheet
+//   (or if an action clears out a row's contents without physically removing
+//   the row), it leaves behind empty or "gapped" rows.
+//
+//
+//   Should These Empty Rows Be Removed?
+//
+//   Yes, absolutely. Leaving blank rows scattered in the middle of
+//   your sheet creates several operational and performance problem.
+//
+// ------------------------------------------------------------
 
   const lock = LockService.getScriptLock();
 
@@ -62,12 +77,17 @@ function remove_empty_rows_from_sheet(spreadsheet_id, sheet_name) {
   } finally {
     lock.releaseLock();
   }   
-
 }
 
 // ------------------------------------------------------------
-
+//
 function open_target_spreadsheet_by_id(sheet_id) {
+//
+//
+//  Verify this spreadhsheet exists by the id given.
+//
+// ------------------------------------------------------------
+
   try {
     const ss = SpreadsheetApp.openById(sheet_id);
     return {
@@ -84,8 +104,14 @@ function open_target_spreadsheet_by_id(sheet_id) {
 }
 
 // ------------------------------------------------------------
-
+//
 function get_target_sheet(spreadsheet, sheet_name) {
+//
+//
+//  Verify a worksheet nae (tab) exists within a spreadsheet.
+//
+// ------------------------------------------------------------
+  
   if (!spreadsheet) {
     return {
       ok: false,
@@ -101,6 +127,7 @@ function get_target_sheet(spreadsheet, sheet_name) {
   }
 
   const sheet = spreadsheet.getSheetByName(sheet_name);
+
   if (!sheet) {
     return {
       ok: false,
