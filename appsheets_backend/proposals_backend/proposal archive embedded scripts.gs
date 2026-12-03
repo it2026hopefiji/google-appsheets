@@ -1,4 +1,12 @@
 
+// ------------------------------------------------------------
+//
+//  Embedded Scripts is the working title given to any
+//  Google App Scripts which are full integrated into 
+//  the spreadsheet itself.  As Google does not have a 
+//  naming-convention, one was invented.
+//
+
 function onOpen() {
   SpreadsheetApp.getUi()
     .createMenu('Test Tools')
