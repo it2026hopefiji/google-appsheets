@@ -1,5 +1,21 @@
 
 // ------------------------------------------------------------
+//  
+//  Date Created.   2026-12-03
+//  Author.         K.Gulden
+//
+//  Preamble:
+//
+//  "Embedded Scripts" is the working title given to any
+//  Google App Scripts which are fullly-integrated within 
+//  a spreadsheet itself.  As Google does not have a 
+//  naming-convention, this one was invented.
+//
+
+// ------------------------------------------------------------
+//
+function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, proposalSpreadsheetId) {
+//
 //
 //  When archiving voucher-items, it is critical to updated the
 //  paid_active, paid_archive, and paid physical-columns on the
@@ -10,9 +26,7 @@
 //  use of archiving to another set of spreadsheets to keep the
 //  apps responsive.
 //
-//
-
-function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, proposalSpreadsheetId) {
+// ------------------------------------------------------------
 
   const lock = LockService.getScriptLock();
 
@@ -52,7 +66,7 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
       return;
     }
 
-    // Build the list of proposals which may be affected by archiving of voucher_items
+    // 1. Build the list of proposals which may be affected by archiving of voucher_items
 
     var proposal_headers = proposal_data[0];
     var proposal_id_column_index = proposal_headers.indexOf("proposal_id");
@@ -76,12 +90,10 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
         unique_proposals.set(proposal_id, 
           { index: i, paid_active: paid_active, paid_archive: paid_archive }
         );
-
-        //Logger.log(`proposal ${proposal_id} initial paid_active: ${paid_active}, paid_archive: ${paid_archive}`);
       }
     }
 
-    // Find the column index for "Status" (assuming headers are at 0-indexed, adjust based on your header row)
+    // 2. Find the column index for "Status" (assuming headers are at 0-indexed, adjust based on your header row)
 
     var voucher_data_headers = voucher_data[0];
     var status_column_index = voucher_data_headers.indexOf("status");
@@ -101,7 +113,7 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
     var days_old = 8; // archive after 8 day(s)
     var archive_days_in_ms = days_old * 24 * 60 * 60 * 1000; // in milliseconds
 
-    // 1. Identify "Completed" vouchers older than archive days old
+    // 3. Identify "Completed" vouchers older than archive days old
 
     for (var i = voucher_data.length - 1; i >= 1; i--) {
       var row = voucher_data[i];
@@ -128,7 +140,7 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
       return;
     }
 
-    // 2. Identify associated child rows (assuming child sheet has a foreign key column matching parent ID)
+    // 4. Identify associated child rows (assuming child sheet has a foreign key column matching parent ID)
 
     var voucher_item_data_headers = voucher_item_data[0];
     var voucher_items_voucher_id_column_index = voucher_item_data_headers.indexOf("voucher_id");
@@ -175,19 +187,17 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
       }
     }
 
-    // 3. Update the physically-stored proposal paid_active and paid_archive columns
+    // 5. Update the physically-stored proposal paid_active and paid_archive columns
 
     unique_proposals.forEach((proposal, proposal_id) => {
       var proposal = unique_proposals.get(proposal_id);
       if (proposal.index !== undefined) {
         proposal_sheet.getRange(proposal.index + 1, proposal_paid_active_column_index  + 1).setValue(proposal.paid_active);
         proposal_sheet.getRange(proposal.index + 1, proposal_paid_archive_column_index + 1).setValue(proposal.paid_archive);
-        
-        //Logger.log(`proposal ${proposal_id} set paid_active: ${proposal.paid_active}, paid_archive: ${proposal.paid_archive}`);
       }
     });    
 
-    // 4. Identify another associated child set of rows (assuming child sheet has a foreign key column matching parent ID)
+    // 6. Identify another associated child set of rows (assuming child sheet has a foreign key column matching parent ID)
 
     var voucher_statuses_headers = voucher_status_data[0];
     var voucher_statuses_voucher_id_column_index = voucher_statuses_headers.indexOf("voucher_id");
@@ -208,7 +218,7 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
       }
     }
 
-    // 5. Append to Archive Sheets
+    // 7. Append to Archive Sheets
 
     vouchers_to_move.forEach(function (row) {
       archive_voucher_sheet.appendRow(row);
@@ -226,7 +236,7 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
       });
     }
 
-    // 6. Delete from Active Sheets (Delete from bottom up to avoid shifting index issues)
+    // 8. Delete from Active Sheets (Delete from bottom up to avoid shifting index issues)
 
     voucher_statuses_rowsToDelete.sort(function (a, b) {
       return b - a;
@@ -261,39 +271,25 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
 
 // ------------------------------------------------------------
 //
-//  Utility function for rouding "Price" columms to 2 decimals
-//
-
-function round_currency(value) {
-  const num = Number(value);
-  if (!Number.isFinite(num))
-    return 0;
-  return Math.round((num + Number.EPSILON) * 100) / 100;
-}
-
-
-// ------------------------------------------------------------
-//
-//  Recalculate (physical) columns for active proposals only:
-//
-//    paid
-//    paid_active
-//    paid_archive
-//
-//
-//  MOTIVIATION: This functionality is provided in case there
-//  are discrepancies in the physical-columns due to a bug,
-//  or the google sheets environment general issues, as it
-//  re-calculates (resets) all the paid amounts.
-//
-//
-//  WARNING: This is an extremely circumstance to execute 
-//           this script.  It can take a long time to complete.
-//
-//
-
 function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, proposalSpreadsheetId) {
-
+//
+//
+//   Recalculate (physical) columns for active proposals only:
+//
+//     paid
+//     paid_active
+//     paid_archive
+//
+//   MOTIVIATION: This functionality is provided in case there
+//   are discrepancies in the physical-columns due to a bug,
+//   or the google sheets environment general issues, as it
+//   re-calculates (resets) all the paid amounts.
+//
+//   WARNING: This is an extremely circumstance to execute 
+//            this script.  It can take a long time to complete.
+//
+// ------------------------------------------------------------
+ 
   const lock = LockService.getScriptLock();
 
   // Wait up to 30 seconds (30,000 ms) for another run to finish
@@ -440,5 +436,21 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
   } finally {
     lock.releaseLock();
   }   
+}
 
+// ------------------------------------------------------------
+//
+function round_currency(value) {
+//
+//  A utility function for rouding "Price" columms to 2 decimals.
+//
+//
+// ------------------------------------------------------------
+
+  const num = Number(value);
+
+  if (!Number.isFinite(num))
+    return 0;
+
+  return Math.round((num + Number.EPSILON) * 100) / 100;
 }
