@@ -6,10 +6,9 @@
 //
 //  Preamble:
 //
-//  "Embedded Scripts" is the working title given to any
-//  Google App Scripts which are fullly-integrated within 
-//  a spreadsheet itself.  As Google does not have a 
-//  naming-convention, this one was invented.
+//  "App Scripts" is the working title given to any
+//  Google App Scripts which are available to any
+//  Google App Sheet app by merely referencing it.
 //
 
 // ------------------------------------------------------------
