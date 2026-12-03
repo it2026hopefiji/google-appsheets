@@ -1,14 +1,28 @@
 
 // ------------------------------------------------------------
+//  
+//  Date Created.   2026-12-03
+//  Author.         K.Gulden
+//
+//  Preamble:
+//
+//  "Embedded Scripts" is the working title given to any
+//  Google App Scripts which are fullly-integrated within 
+//  a spreadsheet itself.  As Google does not have a 
+//  naming-convention, this one was invented.
+//
+
+// ------------------------------------------------------------
+//
+function archive_completed_proposals(activeSpreadsheetId, archiveSpreadsheetId) {
+//
 //
 //  MOTIVIATION: This functionality is necessary as a proper
 //  database to store data is not available and thus forces the
 //  use of archiving to another set of spreadsheets to keep the
 //  apps responsive.
 //
-//
-
-function archive_completed_proposals(activeSpreadsheetId, archiveSpreadsheetId) {
+// ------------------------------------------------------------
 
   const lock = LockService.getScriptLock();
 
@@ -173,41 +187,47 @@ function archive_completed_proposals(activeSpreadsheetId, archiveSpreadsheetId) 
 
 }
 
-
 // ------------------------------------------------------------
 //
-// Create a new Google Doc and return its URL to be used to
-// store and edit a proposals' details.
-//
-
 function create_google_doc_from_template(proposal_id, templateDocId, targetFolderId) {
+//
+//
+//   Create a new Google Doc and return its URL to be used to
+//   store and edit a proposals' details.
+//
+// ------------------------------------------------------------
 
   // 1. Make a copy of the template document into a subfolder and determine which subfolder to target
+
   var templateFile = DriveApp.getFileById(templateDocId);
   const today = new Date();
   const year = today.getFullYear();
   const month = String(today.getMonth() + 1).padStart(2, '0');
   const folderName = `${year}-${month}`;
   const folder = create_google_drive_folder_if_not_exists(folderName, targetFolderId)
-    var newDocFile = templateFile.makeCopy(proposal_id, folder);
+  var newDocFile = templateFile.makeCopy(proposal_id, folder);
 
   // 2. Open the new document
+
   var doc = DocumentApp.openById(newDocFile.getId());
   var body = doc.getBody();
   body.replaceText("proposal_id", proposal_id);
   doc.saveAndClose();
 
   // 3. Return the editable URL of the newly created document
+
   return newDocFile.getUrl();
 }
 
-
 // ------------------------------------------------------------
 //
-// Destroy a Google Doc by its URL.
-//
-
 function delete_google_doc_by_url(docUrl) {
+//
+//
+//   Destroy a Google Doc by its URL.
+//
+// ------------------------------------------------------------
+
   if (!docUrl)
     return;
 
@@ -224,13 +244,14 @@ function delete_google_doc_by_url(docUrl) {
   }
 }
 
-
 // ------------------------------------------------------------
 //
-// Utility function to create a folder, if necessary
-//
-
 function create_google_drive_folder_if_not_exists(folderName, parentFolderId) {
+//
+//
+//   This is a utility which creates a folder, if necessary.
+//
+// ------------------------------------------------------------
 
   const parentFolder = DriveApp.getFolderById(parentFolderId);
   const folders = parentFolder.getFoldersByName(folderName);
@@ -239,14 +260,16 @@ function create_google_drive_folder_if_not_exists(folderName, parentFolderId) {
   return folders.hasNext() ? folders.next() : parentFolder.createFolder(folderName);
 }
 
-
 // ------------------------------------------------------------
 //
-// Utility function to delete a file by path rather than URL
-//
-
 function delete_file_by_path(filePath, fileFolder) {
-  if (!filePath || typeof filePath !== 'string' || filePath.trim() === "") {
+//
+//
+//   This is a utility which deletes a file by path rather than URL
+//
+// ------------------------------------------------------------
+
+if (!filePath || typeof filePath !== 'string' || filePath.trim() === "") {
     Logger.log("Invalid or empty filePath provided.");
     return;
   }
@@ -294,10 +317,13 @@ function delete_file_by_path(filePath, fileFolder) {
 
 // ------------------------------------------------------------
 //
-// Traverse a path from the root of a Google Drive
-//
-
 function get_folder_by_path(pathStr, startFolder = DriveApp.getRootFolder()) {
+//
+//  Attempt to traverse a path from the root of a Google Drive
+//  and return the folder-name.
+//
+// ------------------------------------------------------------
+
   if (typeof pathStr !== 'string' || !pathStr.trim()) {
     throw new Error('Folder path must be a non-empty string.');
   }
@@ -321,15 +347,15 @@ function get_folder_by_path(pathStr, startFolder = DriveApp.getRootFolder()) {
   return currentFolder;
 }
 
-
 // ------------------------------------------------------------
 //
-// Create a PDF file from a Google Doc
-//
-
 function create_pdf_file_from_google_doc(docUrl) {
+//
+//  Create an (Adobe) .PDF file from a Google Doc
+//
+// ------------------------------------------------------------
 
-  if (!docUrl)
+if (!docUrl)
     return '';
 
   // Extract the Google Doc ID from the URL
