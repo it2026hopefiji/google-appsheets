@@ -80,7 +80,6 @@ function generate_test_data() {
     const title = `Test Item ${i + 1}`;
     const status = statuses[Math.floor(Math.random() * statuses.length)];
     const cost = Math.floor(Math.random() * 500) + 10;
-    const paid = 0.00;
     const department = departments[Math.floor(Math.random() * departments.length)];
     const type = types[Math.floor(Math.random() * types.length)];
     const details = '';
@@ -93,7 +92,7 @@ function generate_test_data() {
     const created_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
     const changed_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
 
-    rows.push([proposal_id, title, status, cost, paid, department, type, details, details_view, created_timestamp, created_by, changed_timestamp]);
+    rows.push([proposal_id, title, status, cost, department, type, details, details_view, created_timestamp, created_by, changed_timestamp]);
 
     // proposal_statuses
     //
