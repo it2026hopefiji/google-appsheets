@@ -328,7 +328,7 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
       var proposal_id = String(raw_proposal_id || "").trim();
       if (proposal_id) {
         unique_proposals.set(proposal_id, 
-          { index: i, paid: 0.00, paid_active: 0.00, paid_archive: 0.00 }
+          { index: i, paid_active: 0.00, paid_archive: 0.00 }
         );
       }
     }
@@ -363,7 +363,6 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
           
           var proposal = unique_proposals.get(voucher_items_proposal_id);
           if (proposal) {
-            proposal.paid        = round_currency((proposal.paid        || 0) + subtotal);
             proposal.paid_active = round_currency((proposal.paid_active || 0) + subtotal);
             
             //Logger.log(`${proposal} running total paid: ${proposal.paid} `);
@@ -403,9 +402,8 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
           
           var proposal = unique_proposals.get(voucher_items_proposal_id);
           if (proposal) {
-            proposal.paid         = round_currency((proposal.paid         || 0) + subtotal);
             proposal.paid_archive = round_currency((proposal.paid_archive || 0) + subtotal);
-            
+           
             //Logger.log(`${proposal} running total paid: ${proposal.paid} `);
           }
         }
@@ -415,14 +413,12 @@ function full_paid_reconciliation(activeSpreadsheetId, archiveSpreadsheetId, pro
 
     // 4. Update the physically-stored proposal paid_active and paid_archive columns
 
-    var paid_column_index = proposal_headers.indexOf("paid");
     var proposal_paid_active_column_index = proposal_headers.indexOf("paid_active");
     var proposal_paid_archive_column_index = proposal_headers.indexOf("paid_archive");
 
     unique_proposals.forEach((proposal, proposal_id) => {
       var proposal = unique_proposals.get(proposal_id);
       if (proposal.index !== undefined) {
-        proposal_sheet.getRange(proposal.index + 1, paid_column_index         + 1).setValue(proposal.paid);
         proposal_sheet.getRange(proposal.index + 1, proposal_paid_active_column_index  + 1).setValue(proposal.paid_active);
         proposal_sheet.getRange(proposal.index + 1, proposal_paid_archive_column_index + 1).setValue(proposal.paid_archive);
       }
