@@ -17,7 +17,7 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
 //
 //
 //  When archiving voucher-items, it is critical to updated the
-//  paid_active, paid_archive, and paid physical-columns on the
+//  paid_active and paid_archive physical-columns on the
 //  proposals.
 //
 //  MOTIVIATION: This functionality is necessary as a proper
@@ -112,14 +112,14 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
     var days_old = 8; // archive after 8 day(s)
     var archive_days_in_ms = days_old * 24 * 60 * 60 * 1000; // in milliseconds
 
-    // 3. Identify "Completed" vouchers older than archive days old
+    // 3. Identify "Paid" vouchers older than archive days old
 
     for (var i = voucher_data.length - 1; i >= 1; i--) {
       var row = voucher_data[i];
       var status = row[status_column_index];
       var changed_timestamp_val = row[changed_timestamp_column_index];
 
-      if (status && status.toString().trim().toLowerCase() === "completed" && changed_timestamp_val) {
+      if (status && status.toString().trim().toLowerCase() === "paid" && changed_timestamp_val) {
         var changed_timestamp = new Date(changed_timestamp_val);
 
         // Ensure it's a valid date
@@ -135,7 +135,7 @@ function archive_completed_vouchers(activeSpreadsheetId, archiveSpreadsheetId, p
     }
 
     if (vouchers_to_move.length === 0) {
-      Logger.log("No completed vouchers to archive.");
+      Logger.log("No paid vouchers to archive.");
       return;
     }
 
