@@ -12,7 +12,7 @@ function onOpen() {
     .createMenu('Test Tools')
     .addItem('1. Backup to Temp Tabs', 'backup_to_temp_tabs')
     .addItem('2. Restore from to Temp Tabs', 'restore_from_temp_tabs')
-    .addItem('3. Generate 10 Rows Test Data', 'generate_test_data')
+    .addItem('3. Generate 5 Rows Test Data', 'generate_test_data')
     .addToUi();
 }
 
@@ -65,9 +65,9 @@ function generate_test_data() {
   const statuses = ['Draft', 'Rejected', 'In Progress', 'Completed', 'Pending Approval', 'Pending Completion'];
   const departments = ['Finance', 'Operations/Support'];
   const types = ['Fund Request', 'Reimbursement'];
-  const emails = [ 'user1@gmail.com', 'it.2026@hopefiji.org', 'leader1@gmail.com', 'admin1@gmail.com'];
+  const emails = [ 'user1@gmail.com', 'leader1@gmail.com', 'admin1@gmail.com'];
 
-  const numRows = 10;
+  const numRows = 5;
   const rows = [];
   const rows_status = [];
   for (let i = 0; i < numRows; i++) {
@@ -85,6 +85,10 @@ function generate_test_data() {
     const details = '';
     const details_view = '';
     const created_by = emails[Math.floor(Math.random() * emails.length)];
+    const paid_active = 0.00
+    const paid_archive = 0.00
+    const gl_budget_code = `gl budget code ${i + 1}`;
+    const bwp_output_code = ''
     
     // Random date within the last 10 days
     const now = new Date().getTime();
@@ -92,7 +96,7 @@ function generate_test_data() {
     const created_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
     const changed_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
 
-    rows.push([proposal_id, title, status, cost, department, type, details, details_view, created_timestamp, created_by, changed_timestamp]);
+    rows.push([proposal_id, title, status, cost, paid_active, paid_archive, department, type, gl_budget_code, bwp_output_code, details, details_view, created_timestamp, created_by, changed_timestamp]);
 
     // proposal_statuses
     //
