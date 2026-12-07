@@ -12,7 +12,7 @@ function onOpen() {
     .createMenu('Generate Test Data')
     .addItem('1. Backup to Temp Tabs', 'backup_to_temp_tabs')
     .addItem('2. Restore from to Temp Tabs', 'restore_from_temp_tabs')
-    .addItem('3. Generate 10 Rows', 'generate_test_data')
+    .addItem('3. Generate 5 Rows', 'generate_test_data')
     .addToUi();
 }
 
@@ -62,9 +62,12 @@ function restore_from_temp_tabs() {
 }
 
 function generate_test_data() {
-  const statuses = ['Draft', 'Rejected', 'Pending Approval', 'Pending Authorization', 'Completed'];
+  const statuses = ['Draft', 'Rejected', 'Pending Approval', 'Pending Authorization', 'Authorized', 'Paid'];
   const emails = [ 'admin1@gmail.com', 'admin2@gmail.com'];
-  const proposals = [ 'EF3AAEE5', 'EF3AAEE3', '8A8C7FCC'];
+  const proposals = [ 'P2612-EF3AAEE5', 'P2612-EF3AAEE3', 'P2612-3C9C9AE8'];
+  const gl_codes = [ 'gl code 123', 'gl code ABC', 'gl code DEF-789'];
+  const bank_account_ids = [ 'FFAD5B88', 'AB34FGE8', 'DF22FBAC'];
+  const payment_method_ids = [ '1B34FGE8', 'C7549A4', 'F11EA0A', 'DF289B4'];
 
   const numRows = 5;
   const rows = [];
@@ -77,6 +80,12 @@ function generate_test_data() {
     const title = `Test Item ${i + 1}`;
     const status = statuses[Math.floor(Math.random() * statuses.length)];
     const created_by = emails[Math.floor(Math.random() * emails.length)];
+    const gl_code = gl_codes[Math.floor(Math.random() * gl_codes.length)];
+    const bank_account_id = bank_account_ids[Math.floor(Math.random() * bank_account_ids.length)];
+    const payee = `Payee Name ${i + 1}`;
+    const payment_method_id = payment_method_ids[Math.floor(Math.random() * payment_method_ids.length)];
+    const payment_reference = `pay-ref ${i + 1}`;
+        
     
     // Random date within the last 10 days
     const now = new Date().getTime();
@@ -84,16 +93,19 @@ function generate_test_data() {
     const created_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
     const changed_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
 
-    rows.push([voucher_id, title, status, created_by, created_timestamp, changed_timestamp]);
+    rows.push([voucher_id, title, status, bank_account_id, payee, payment_method_id, payment_reference, created_by, created_timestamp, changed_timestamp]);
 
-    // Generate an 8-character alphanumeric ID matching AppSheet's UNIQUEID() style
+
+    // voucher_items (expenditures)
+    //
+    
     const voucher_item_id = Math.random().toString(36).substring(2, 10).toUpperCase();
     const proposal_id = proposals[Math.floor(Math.random() * proposals.length)];
     const no_vat = Math.floor(Math.random() * 100001) / 100
     const vip = Math.floor(Math.random() * 100001) / 100
     const vep = Math.floor(Math.random() * 100001) / 100
 
-    rows_items.push([voucher_item_id, voucher_id, proposal_id, no_vat, vip, vep, created_timestamp, changed_timestamp]);
+    rows_items.push([voucher_item_id, voucher_id, proposal_id, no_vat, vip, vep, gl_code, created_timestamp, changed_timestamp]);
 
     // voucher_statuses
     //
@@ -102,7 +114,7 @@ function generate_test_data() {
     let from_status = ''
     switch (status) {
       case 'Draft':
-      from_status = 'Completed'
+      from_status = 'Paid'
       break;
       case 'Rejected':
       from_status = 'Pending Approval'
@@ -113,8 +125,11 @@ function generate_test_data() {
       case 'Pending Authorization':
       from_status = 'Pending Approval'
       break;
-      case 'Completed':
+      case 'Authorized':
       from_status = 'Pending Authorization'
+      break;
+      case 'Paid':
+      from_status = 'Authorized'
       break;
     }
 
