@@ -206,14 +206,18 @@ function create_google_doc_from_template(proposal_id, templateDocId, targetFolde
   const folder = create_google_drive_folder_if_not_exists(folderName, targetFolderId)
   var newDocFile = templateFile.makeCopy(proposal_id, folder);
 
-  // 2. Open the new document
+  // 2. Set permissions
+
+  newDocFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.EDIT)
+
+  // 3. Open the new document
 
   var doc = DocumentApp.openById(newDocFile.getId());
   var body = doc.getBody();
   body.replaceText("proposal_id", proposal_id);
   doc.saveAndClose();
 
-  // 3. Return the editable URL of the newly created document
+  // 4. Return the editable URL of the newly created document
 
   return newDocFile.getUrl();
 }
@@ -354,10 +358,11 @@ function create_pdf_file_from_google_doc(docUrl) {
 //
 // ------------------------------------------------------------
 
-if (!docUrl)
+  if (!docUrl)
     return '';
 
-  // Extract the Google Doc ID from the URL
+  // 1. Extract the Google Doc ID from the URL
+
   const idMatch = docUrl.toString().match(/[-\w]{25,}/);
   if (!idMatch) {
     throw new Error('Invalid Google Doc URL: ' + docUrl);
@@ -365,15 +370,22 @@ if (!docUrl)
 
   const docFile = DriveApp.getFileById(idMatch);
 
-  // Find the folder(s) containing the Google Doc
+  // 2. Find the folder(s) containing the Google Doc
+
   const parents = docFile.getParents();
   const destinationFolder = parents.hasNext() ? parents.next() : DriveApp.getRootFolder();
 
-  // Render as PDF and save to that same folder
+  // 3. Render as PDF and save to that same folder
+
   const pdfBlob = docFile.getAs('application/pdf');
   pdfBlob.setName(docFile.getName() + '.pdf');
   const savedPdf = destinationFolder.createFile(pdfBlob);
 
-  // Return the new PDF URL directly to AppSheet
+  // 4. Set permissions
+
+  savedPdf.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.EDIT)
+
+  // 5. Return the new PDF URL directly to AppSheet
+
   return savedPdf.getUrl();
 }
