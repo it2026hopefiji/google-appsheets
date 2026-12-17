@@ -89,6 +89,7 @@ function generate_test_data() {
     const paid_archive = 0.00
     const gl_budget_code = `gl budget code ${i + 1}`;
     const bwp_output_code = ''
+    const _input_status_comments = ''
     
     // Random date within the last 10 days
     const now = new Date().getTime();
@@ -96,7 +97,7 @@ function generate_test_data() {
     const created_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
     const changed_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
 
-    rows.push([proposal_id, title, status, cost, paid_active, paid_archive, department, type, gl_budget_code, bwp_output_code, details, details_view, created_timestamp, created_by, changed_timestamp]);
+    rows.push([proposal_id, title, status, cost, paid_active, paid_archive, department, type, gl_budget_code, bwp_output_code, _input_status_comments, details, details_view, created_timestamp, created_by, changed_timestamp]);
 
     // proposal_statuses
     //
