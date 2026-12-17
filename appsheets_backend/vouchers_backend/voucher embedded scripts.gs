@@ -85,7 +85,7 @@ function generate_test_data() {
     const payee = `Payee Name ${i + 1}`;
     const payment_method_id = payment_method_ids[Math.floor(Math.random() * payment_method_ids.length)];
     const payment_reference = `pay-ref ${i + 1}`;
-        
+    const _input_status_comments = ''
     
     // Random date within the last 10 days
     const now = new Date().getTime();
@@ -93,7 +93,7 @@ function generate_test_data() {
     const created_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
     const changed_timestamp = new Date(Math.floor(Math.random() * (now - ninetyDaysAgo + 1)) + ninetyDaysAgo);
 
-    rows.push([voucher_id, title, status, bank_account_id, payee, payment_method_id, payment_reference, created_by, created_timestamp, changed_timestamp]);
+    rows.push([voucher_id, title, status, bank_account_id, payee, payment_method_id, payment_reference, _input_status_comments, created_by, created_timestamp, changed_timestamp]);
 
 
     // voucher_items (expenditures)
